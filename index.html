@@ -143,11 +143,13 @@ section>.wrap>.cols{margin-top:34px}
    <label class="ck"><input type="checkbox" id="ls" data-s="ls">Aufgeben erlaubt</label>
    <p>Änderungen gelten ab der nächsten Runde. Blackjack zahlt 3:2.</p></div>
   <div class="stack" id="csmbox" hidden><h3>Sitzung mit Mischmaschine</h3>
+   <label class="f">Einsatzsystem<select id="bsys" data-s="bsys"></select></label><p id="csmnote"></p>
    <div class="fs"><label class="f">Verlustgrenze<select id="lossL" data-s="lossL"><option value="100">100 Chips</option><option value="200">200 Chips</option><option value="300">300 Chips</option><option value="500">500 Chips</option></select></label>
    <label class="f">Gewinnziel<select id="winT" data-s="winT"><option value="0">keines</option><option value="50">50 Chips</option><option value="100">100 Chips</option><option value="200">200 Chips</option></select></label>
    <label class="f">Rundenlimit<select id="rndL" data-s="rndL"><option value="0">keines</option><option value="60">60 Runden</option><option value="120">120 Runden</option></select></label></div>
    <div id="sesinfo"></div>
-   <p>Nach jeder Runde wird neu gemischt, der Count bleibt bei 0. Richtig sind immer das Minimum von 10 Chips und die reine Basisstrategie.</p></div>
+   <div id="odds"></div>
+   <p>Die Chancen stammen aus 20 000 simulierten Sitzungen und schwanken leicht. Gerechnet mit Basisstrategie, Bank hält bei 17, zweite Bankkarte am Ende, Tischlimit 500 Chips. Ohne Rundenlimit zählen 120 Runden.</p></div>
   <div class="stack"><h3>Deine Auswertung</h3><div id="stats"></div><button id="reset">Auswertung und Chips zurücksetzen</button></div>
  </div></div>
 </section>
@@ -200,7 +202,7 @@ section>.wrap>.cols{margin-top:34px}
  </div></div></section>
 
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
-<script src="engine.js"></script><script src="lessons.js"></script>
+<script src="engine.js"></script><script src="odds.js"></script><script src="lessons.js"></script>
 <script>{
 const $=i=>document.getElementById(i),B=BJ,sg=n=>n>0?'+'+n:n<0?'−'+-n:'0',fm=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2}),pc=(a,b)=>b?Math.round(a/b*100)+' %':'–';
 const NAME={H:'Karte',S:'Halten',D:'Verdoppeln',P:'Teilen',R:'Aufgeben'},KEY={H:'k',S:'h',D:'v',P:'t',R:'a'},UNIT=10;
@@ -211,7 +213,7 @@ const card=(c,o={})=>{if(c==null)return'<div class="card back" aria-label="verde
 const numIn=(id,go)=>`<div class="q"><button data-n="-1" data-for="${id}" aria-label="eins weniger">−</button><input class="num" id="${id}" type="text" inputmode="text" autocomplete="off" value="0" aria-label="Deine Zahl"><button data-n="1" data-for="${id}" aria-label="eins mehr">+</button></div><button class="go" data-a="${go}">Prüfen</button>`;
 const readNum=id=>{const s=$(id).value.replace(/[−–]/g,'-').replace(',','.').trim();return s===''||isNaN(s)?null:+s};
 
-const S0={level:0,bots:2,speed:380,dev:false,decks:6,pen:.75,h17:0,peek:0,das:true,ls:false,sys:'hilo',grp:1,tempo:1000,cnt:24,tags:false,marks:false,sdev:false,showc:true,les:0,voice:false,csm:'',lossL:300,winT:0,rndL:0};
+const S0={level:0,bots:2,speed:380,dev:false,decks:6,pen:.75,h17:0,peek:0,das:true,ls:false,sys:'hilo',grp:1,tempo:1000,cnt:24,tags:false,marks:false,sdev:false,showc:true,les:0,voice:false,csm:'',lossL:300,winT:0,rndL:0,bsys:'min'};
 const ST0=()=>({rounds:0,dec:0,decOk:0,cnt:0,cntOk:0,betN:0,betOk:0,won:0,miss:[],clog:[],tN:0,tOk:0,sN:0,sOk:0,sMiss:[]});
 let S={...S0},T=ST0(),G,busy=false,stable=null;
 const rules=()=>({decks:+S.decks,pen:+S.pen,h17:!!+S.h17,peek:!!+S.peek,das:!!S.das,ls:!!S.ls});
@@ -219,7 +221,7 @@ const wait=()=>new Promise(r=>setTimeout(r,+S.speed));
 const save=()=>{if(!busy)stable=JSON.stringify({S,T,G});try{localStorage.setItem('kzt1',stable)}catch(e){}};
 function newShoe(){const r=rules();Object.assign(G,{r,shoe:B.shoe(r.decks),pos:0,rc:0,since:0})}
 function fresh(){G={bank:1000,bet:10,last:10,phase:'bet',dealer:[],hole:null,hands:[],bots:[],ai:0,ins:0,msg:'Setze und starte die Runde.',cls:'',ses:SES()};newShoe()}
-const SES=()=>({net:0,n:0,wag:0,end:''}),useTc=()=>S.dev&&!S.csm?tc():null,pm=n=>(n>0?'+':n<0?'−':'')+fm(Math.abs(n));
+const SES=()=>({net:0,n:0,wag:0,end:'',st:{b:1,k:0},u:1}),recBet=()=>Math.max(0,Math.min(G.ses.u*UNIT,500,Math.floor((+S.lossL+G.ses.net)/UNIT)*UNIT,Math.floor(G.bank/5)*5)),useTc=()=>S.dev&&!S.csm?tc():null,pm=n=>(n>0?'+':n<0?'−':'')+fm(Math.abs(n));
 const decks=()=>B.decksLeft(G.shoe.length-G.pos),tc=()=>B.trueCount(G.rc,decks());
 const next=()=>{if(G.pos>=G.shoe.length)G.shoe=G.shoe.concat(B.shoe(1));return G.shoe[G.pos++]};
 const see=c=>{G.rc+=B.tag(c);return c};
@@ -229,7 +231,7 @@ const over=()=>G.phase==='bet'||G.phase==='over';
 async function deal(){
  if(busy||!over()||G.bet<5||G.bet>G.bank||S.csm&&G.ses.end)return;busy=true;
  const r=rules();if(S.csm){newShoe();G.msg=''}else if(G.wasCsm||G.pos>=G.shoe.length*G.r.pen||r.decks!==G.r.decks||r.pen!==G.r.pen){newShoe();G.msg='Neuer Schuh. Der Count beginnt bei 0.'}else{G.msg=''}
- G.r=r;const rec=B.units(tc())*UNIT;T.betN++;const good=G.bet>=rec*.5&&G.bet<=rec*1.5;if(good)T.betOk++;else if(S.csm)G.msg='Einsatz: Mit Mischmaschine passt immer das Minimum von 10 Chips.';else if(+S.level<2)G.msg=`Einsatz: Bei True Count ${sg(tc())} passen ${rec} Chips.`;G.wasCsm=!!S.csm;
+ G.r=r;const rec=S.csm?recBet():B.units(tc())*UNIT;T.betN++;const good=S.csm?G.bet===rec:G.bet>=rec*.5&&G.bet<=rec*1.5;if(good)T.betOk++;else if(S.csm)G.msg=S.bsys==='min'?'Einsatz: Mit Mischmaschine passt immer das Minimum von 10 Chips.':`Einsatz: ${BETSYS[S.bsys].n} verlangt jetzt ${rec} Chips.`;else if(+S.level<2)G.msg=`Einsatz: Bei True Count ${sg(tc())} passen ${rec} Chips.`;G.wasCsm=!!S.csm;
  G.bank-=G.bet;G.last=G.bet;G.phase='deal';G.dealer=[];G.hole=null;G.ins=0;G.ai=0;G.note='';
  G.hands=[{c:[],bet:G.bet}];G.bots=Array.from({length:+S.bots},()=>({c:[]}));
  for(let i=0;i<2;i++){for(const b of G.bots)await give(b.c);await give(G.hands[0].c);if(!i)await give(G.dealer);else if(G.r.peek)G.hole=next()}
@@ -277,14 +279,14 @@ async function finish(){
   G.bank+=h.bet*p;net+=h.bet*(p-1)}
  if(G.ins){net+=db?G.ins*2:-G.ins;if(db)G.bank+=G.ins*3}
  T.rounds++;T.won+=net;G.since++;
- let stop='';if(S.csm){const s=G.ses;s.n++;s.net+=net;s.wag+=G.hands.reduce((a,h)=>a+h.bet,0)+G.ins;
+ let stop='';if(S.csm){const s=G.ses;s.n++;s.net+=net;s.wag+=G.hands.reduce((a,h)=>a+h.bet,0)+G.ins;s.u=betNext(S.bsys,s.st,net);
   s.end=+S.lossL+s.net<10?'loss':+S.winT&&s.net>=+S.winT?'win':+S.rndL&&s.n>=+S.rndL?'time':'';
   stop={loss:' Verlustgrenze erreicht. Im Casino stehst du jetzt auf.',win:' Gewinnziel erreicht. Hör jetzt auf und nimm den Gewinn mit.',time:' Rundenlimit erreicht. Zeit für eine Pause.'}[s.end]||''}
  const end=!S.csm&&G.pos>=G.shoe.length*G.r.pen;
  G.msg=`${net>0?`Du gewinnst ${fm(net)} Chips.`:net<0?`Du verlierst ${fm(-net)} Chips.`:'Kein Gewinn, kein Verlust.'}${G.note?' '+G.note:''}${end?' Schnittkarte erreicht, danach kommt ein neuer Schuh.':''}${stop}`;
  G.phase=!S.csm&&(+S.level===1&&(G.since>=3||end)||+S.level===2&&end)?'check':'over';
  if(G.phase==='check')G.since=0;
- G.bet=Math.min(G.last,Math.floor(G.bank/5)*5);
+ G.bet=S.csm&&!G.ses.end?recBet():Math.min(G.last,Math.floor(G.bank/5)*5);
  busy=false;draw();save()}
 function check(){const n=readNum('rcin');if(n===null){$('rcin').focus();return}const ok=n===G.rc;T.cnt++;if(ok)T.cntOk++;
  G.msg=`${ok?'Richtig gezählt.':`Nicht ganz: Du hast ${sg(n)}.`} Running Count ${sg(G.rc)}, noch ${fm(decks())} Decks, True Count ${sg(tc())}.`;G.phase='over';draw();save()}
@@ -308,9 +310,16 @@ function draw(){
  else c=[[5,'#c2410c'],[10,'#0c7d70'],[50,'#2540b8'],[100,'#1b1216']].map(([v,k])=>`<button class="chip" style="--c:${k}" data-chip="${v}" ${G.bet+v>G.bank?'disabled':''} aria-label="${v} Chips dazu">${v}</button>`).join('')+`<span class="bet" aria-label="Einsatz">${G.bet}</span><button data-a="clear">Leeren</button><button class="go" data-a="deal" ${G.bet<5?'disabled':''}>Austeilen<kbd>Enter</kbd></button>`;
  $('ctl').innerHTML=c;
  const q=L?sg:()=>'?';
- $('bar').innerHTML=(M?[['Chips',fm(G.bank)],['Budget übrig',fm(Math.max(0,+S.lossL+G.ses.net))],['Sitzung',pm(G.ses.net)],['Runden',G.ses.n+(+S.rndL?' / '+S.rndL:'')],['Einsatz-Tipp',UNIT]]:[['Chips',fm(G.bank)],['Running Count',q(G.rc)],['Decks übrig',L?fm(decks()):'?'],['True Count',q(tc())],['Einsatz-Tipp',L?B.units(over()&&G.pos>=G.shoe.length*G.r.pen?0:tc())*UNIT:'?']]).map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
+ $('bar').innerHTML=(M?[['Chips',fm(G.bank)],['Budget übrig',fm(Math.max(0,+S.lossL+G.ses.net))],['Sitzung',pm(G.ses.net)],['Runden',G.ses.n+(+S.rndL?' / '+S.rndL:'')],['Einsatz-Tipp',recBet()||UNIT]]:[['Chips',fm(G.bank)],['Running Count',q(G.rc)],['Decks übrig',L?fm(decks()):'?'],['True Count',q(tc())],['Einsatz-Tipp',L?B.units(over()&&G.pos>=G.shoe.length*G.r.pen?0:tc())*UNIT:'?']]).map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
  if(!busy)stats()}
 function stats(){const s=G.ses;$('sesinfo').innerHTML=[['Gesetzt in dieser Sitzung',fm(s.wag)],['Erwarteter Verlust bei 0,5 %',fm(Math.round(s.wag*.5)/100)],['Dein Ergebnis',pm(s.net)]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('');$('stats').innerHTML=[['Gespielte Runden',T.rounds],['Entscheidungen richtig',pc(T.decOk,T.dec)],['Count richtig',pc(T.cntOk,T.cnt)],['Einsätze passend',pc(T.betOk,T.betN)],['Gewinn in Chips',sg(0)===fm(T.won)?'0':(T.won>0?'+':'')+fm(T.won)]].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')+(T.miss.length?`<p style="margin-top:12px"><strong>Letzte Fehler</strong></p><ul>${T.miss.map(m=>`<li>${m}</li>`).join('')}</ul>`:'')}
+
+/* Chancen der Einsatzsysteme */
+let oddsKey='';
+function odds(){const k=[S.bsys,S.lossL,S.winT,S.rndL].join();if(k===oddsKey)return;oddsKey=k;
+ const o=simSessions(S.bsys,{bud:Math.floor(S.lossL/UNIT),max:50,rounds:+S.rndL||120,target:S.winT/UNIT},20000),p=x=>Math.round(x*100)+' %';
+ $('csmnote').textContent=BETSYS[S.bsys].t+' Die Spielzüge bleiben reine Basisstrategie.';
+ $('odds').innerHTML='<p style="margin-top:14px"><strong>Chancen mit diesen Einstellungen</strong></p>'+[['Sitzung endet im Plus',p(o.plus)],['Budget ganz weg',p(o.bust)],['Schnitt pro Sitzung',pm(Math.round(o.mean*UNIT))+' Chips']].map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join('')}
 
 /* Zähl-Drill */
 let C={st:'idle'},ct;
@@ -371,6 +380,7 @@ $('edge').innerHTML=[-1,0,1,2,3,4,5].map(t=>{const e=-.5+t*.5;return`<span>${sg(
 $('dv').innerHTML=`<tr><td>Versicherung</td><td>A</td><td>+3</td><td>Nehmen</td><td>Ablehnen</td></tr>`+B.DEV.concat(B.DEV_R).map(d=>`<tr><td>${d.k==='pair'?'10, 10':d.n}</td><td>${d.u===11?'A':d.u}</td><td>${sg(d.i)}</td><td>${NAME[d.hi]}</td><td>${NAME[d.lo]}</td></tr>`).join('');
 
 /* Bedienung */
+$('bsys').innerHTML=Object.entries(BETSYS).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
 $('sys').innerHTML=Object.entries(B.SYSTEMS).map(([k,s])=>`<option value="${k}">${s.name}</option>`).join('');
 const V=['tisch','lektionen','zaehlen','truecount','strategie','grundlagen'];let view;
 function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(1):'tisch';if(view==='zaehlen'&&v!==view&&C.st==='run'){C={st:'idle'};cdraw()}if(view==='lektionen'&&v!==view){P.on=false;ldraw()}view=v;V.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+v?(a.setAttribute('aria-current','page'),a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-60):a.removeAttribute('aria-current'));scrollTo(0,0)}
@@ -392,14 +402,14 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.rep
  const a=Object.keys(KEY).find(x=>KEY[x]===k);
  if(view==='tisch'){if(a)act(a);else if(k==='enter')deal()}
  if(view==='strategie'){if(a)sact(a);else if(k==='enter'&&Z.a)snew()}});
-function sync(){document.querySelectorAll('[data-s]').forEach(e=>{const v=S[e.dataset.s];if(e.type==='checkbox')e.checked=!!v;else e.value=String(v)});$('csmbox').hidden=!S.csm;$('devnote').textContent=S.csm?'Mit Mischmaschine zählt immer die reine Basisstrategie.':S.dev?'Die Empfehlung richtet sich jetzt auch nach dem True Count.':'Ausgeschaltet zählt die reine Basisstrategie als richtig.'}
+function sync(){document.querySelectorAll('[data-s]').forEach(e=>{const v=S[e.dataset.s];if(e.type==='checkbox')e.checked=!!v;else e.value=String(v)});$('csmbox').hidden=!S.csm;if(S.csm)odds();$('devnote').textContent=S.csm?'Mit Mischmaschine zählt immer die reine Basisstrategie.':S.dev?'Die Empfehlung richtet sich jetzt auch nach dem True Count.':'Ausgeschaltet zählt die reine Basisstrategie als richtig.'}
 document.addEventListener('change',e=>{const k=e.target.dataset?.s;if(!k)return;S[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;sync();
  if(['sys','grp','tempo','cnt','tags'].includes(k)){C={st:'idle'};cdraw()}
  if(k==='sdev'||k==='ls'||k==='peek')snew();else if(['h17','das','showc'].includes(k)){sdraw()}
- if(['csm','lossL','winT','rndL'].includes(k)){G.ses=SES();if(over())G.msg=S.csm?'Mischmaschine: Nach jeder Runde wird neu gemischt. Setze das Minimum.':'Setze und starte die Runde.'}
+ if(['csm','lossL','winT','rndL','bsys'].includes(k)){G.ses=SES();if(over()&&S.csm)G.bet=recBet();if(over())G.msg=S.csm?'Mischmaschine: Nach jeder Runde wird neu gemischt. Setze das Minimum.':'Setze und starte die Runde.'}
  if(k==='marks')tdraw();draw();save()});
 function start(d){let o=null;try{o=JSON.parse(d?.s||localStorage.getItem('kzt1'))}catch(e){}
- let first=false;if(o?.G?.shoe){S={...S0,...o.S};T={...ST0(),...o.T};G=o.G;G.fresh=null;G.ses??=SES()}else{fresh();first=true}
+ let first=false;if(o?.G?.shoe){S={...S0,...o.S};T={...ST0(),...o.T};G=o.G;G.fresh=null;G.ses??=SES();G.ses.st??={b:1,k:0};G.ses.u??=1}else{fresh();first=true}
  sync();ldraw();route();cdraw();tnew();snew();draw();save();if(first)deal()}
 addEventListener('hashchange',route);
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({s:stable}));
