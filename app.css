@@ -1,0 +1,9 @@
+/* Nur in der App: Bedienung wie eine native App */
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+button,nav,.felt,.stage,.card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,a,select,input{touch-action:manipulation}
+input{-webkit-user-select:text;user-select:text}
+/* Als Web-App auf dem Home-Bildschirm: Platz für Statusleiste und Home-Balken */
+header{padding-top:calc(10px + env(safe-area-inset-top))}
+body{padding-bottom:env(safe-area-inset-bottom)}
