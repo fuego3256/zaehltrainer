@@ -46,6 +46,13 @@ const LESSONS = [
     { d: 'A', p: '10 9', a: 'S', t: 'Weniger als ein Drittel der Karten sind Zehnerwerte. Darum verlierst du mit der Versicherung auf Dauer. Lehne ab.' },
     { d: 'A', p: 'A K', t: 'Das gilt auch, wenn du selbst Blackjack hast.' },
     { d: 'A', p: '10 9', a: 'S', c: 'True Count +3', t: 'Nur wer korrekt zählt, nimmt sie ab True Count +3.' } ] },
+  { n: 'Tisch mit Mischmaschine', s: [
+    { p: '', c: 'Count immer 0', t: 'Steckt der Dealer die gespielten Karten nach jeder Runde zurück ins Gerät, ist jede Runde wie frisch gemischt. Zählen bringt hier nichts.' },
+    { d: '10', p: '10 6', a: 'H', t: 'Was bleibt, ist die Basisstrategie. Spiele jede Hand nach Tabelle, auch die unangenehmen wie 16 gegen 10.' },
+    { p: '', c: 'Immer das Minimum', t: 'Ohne Count gibt es keinen guten Moment für hohe Einsätze. Setze jede Runde das Tischminimum. Systeme wie Verdoppeln nach Verlust ändern den Nachteil nicht.' },
+    { p: '', c: '30 Einsätze', t: 'Lege vorher fest, wie viel du höchstens verlierst, zum Beispiel 30 Einsätze. Ist das Geld weg, stehst du auf.' },
+    { d: 'A', p: '10 9', a: 'S', t: 'Keine Versicherung und keine Zusatzwetten. Dort ist der Vorteil der Bank deutlich grösser.' },
+    { p: '', c: 'Am Tisch üben', t: 'Stell im Bereich Tisch unter «Karten kommen aus» die Mischmaschine ein. Der Trainer führt dann dein Budget mit.' } ] },
   { n: 'Zählen und setzen', s: [
     { p: '2 5 6', c: 'Running Count +3', t: '2 bis 6 zählen +1. Drei kleine Karten: +3.' },
     { p: '2 5 6 7 9', c: 'Running Count +3', t: '7 bis 9 zählen 0. Es bleibt bei +3.' },
